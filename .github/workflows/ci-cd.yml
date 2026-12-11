@@ -51,7 +51,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Transférer le badge de couverture généré
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v7
         with:
           name: coverage-badge
@@ -74,7 +74,7 @@ jobs:
 
   update-coverage-badge:
     needs: test-and-verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -104,21 +104,13 @@ jobs:
           git pull --rebase origin main
           git push
 
-  deploy-pages:
+  package-pages:
     needs: test-and-verify
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       pages: write
-      id-token: write
-    # Un déploiement en cours n'est jamais interrompu, les suivants attendent
-    concurrency:
-      group: "pages"
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Récupérer les sources
         uses: actions/checkout@v7
@@ -133,6 +125,22 @@ jobs:
         with:
           path: "src"
 
+  deploy-pages:
+    needs: package-pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    # Un déploiement en cours n'est jamais interrompu, les suivants attendent
+    concurrency:
+      group: "pages"
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Déployer sur GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5

@@ -19,10 +19,11 @@ Workflow aligné sur `.github/workflows/ci-cd.yml` pour garantir que le job `tes
    - `npx playwright install --with-deps --only-shell chromium`
    - `npm run test:e2e`
    - Upload de `coverage/lcov.info` et de `playwright-report/` (en cas d'échec).
-2. **Job `update-coverage-badge`** (sur `push` vers `main` après succès de `test-and-verify`) :
+2. **Job `update-coverage-badge`** (sur `push` ou `workflow_dispatch` vers `main` après succès de `test-and-verify`) :
    - Met à jour `.github/badges/coverage.svg` si modifié (`[skip ci]`).
-3. **Job `deploy-pages`** (après succès de `test-and-verify`) :
-   - Empaquette et déploie uniquement le contenu du dossier `src/` sur GitHub Pages.
+3. **Jobs `package-pages` → `deploy-pages`** (après succès de `test-and-verify`) :
+   - `package-pages` empaquette uniquement `src/` via `actions/upload-pages-artifact@v5`.
+   - `deploy-pages` (`needs: package-pages`) déploie l'artefact `github-pages` sur GitHub Pages.
 
 ## Checklist de vérification locale
 1. **Contrôle statique de `src/`** :
