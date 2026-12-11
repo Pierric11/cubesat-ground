@@ -1,5 +1,7 @@
 # Station Sol CubeSat 3U - MVP (Atelier DevOps)
 
+![Couverture des tests](./.github/badges/coverage.svg)
+
 Application web statique (Vanilla JS, ES Modules) simulant l'interface de réception, de décodage et d'archivage de télémétrie de la station sol du projet CubeSat 3U.
 
 Ce dépôt sert de base à un atelier :
@@ -56,22 +58,28 @@ Une alerte (`alert: true`) est déclenchée lorsque la batterie est inférieure 
 
 | Commande | Rôle | Outil |
 | :--- | :--- | :--- |
-| `npm run test:unit` | Exécute les tests unitaires sur le parseur et les fenêtres de passage | `node --test`[cite: 12] |
-| `npm run test:e2e` | Exécute les tests fonctionnels dans un navigateur headless | Playwright[cite: 14] |
-| `npm test` | Enchaîne les tests unitaires puis les tests fonctionnels | `node --test` + Playwright[cite: 12, 14] |
+| `npm run test:unit` | Exécute les tests unitaires sur le parseur, les fenêtres de passage et le générateur de badge | `node --test` |
+| `npm run test:coverage` | Exécute les tests unitaires avec couverture V8 native (`coverage/lcov.info`) | `node --test --experimental-test-coverage` |
+| `npm run badge:coverage` | Génère le badge SVG local `.github/badges/coverage.svg` à partir de `coverage/lcov.info` | `scripts/coverage-badge.mjs` |
+| `npm run test:e2e` | Exécute les tests fonctionnels dans un navigateur headless | Playwright |
+| `npm test` | Enchaîne les tests unitaires puis les tests fonctionnels | `node --test` + Playwright |
 
 ## Pipeline CI/CD et environnements
 
-Le workflow `.github/workflows/ci-cd.yml` est déclenché automatiquement à chaque `push` ou `pull_request` vers la branche `main`[cite: 5] :
+Le workflow `.github/workflows/ci-cd.yml` est déclenché automatiquement à chaque `push` ou `pull_request` vers la branche `main` :
 
 1. **Intégration & Vérification (`test-and-verify`) :**
    * Récupération des sources et installation des dépendances (`npm ci`).
-   * Exécution des tests unitaires (`npm run test:unit`).
+   * Exécution des tests unitaires avec mesure native de la couverture (`npm run test:coverage`).
+   * Génération locale du badge SVG (`npm run badge:coverage`) sans appel à un service tiers.
    * Exécution des tests fonctionnels (`npm run test:e2e`).
-   * *Si un test échoue, le job s'arrête et bloque l'étape de déploiement.*
-2. **Déploiement continu (`deploy-pages`) :**
-   * Exécuté uniquement sur `push` vers `main` après réussite de `test-and-verify`.
-   * Publie le contenu de `src/` sur **GitHub Pages**.
+   * *Si un test échoue, le job s'arrête et bloque les étapes suivantes.*
+2. **Actualisation du badge (`update-coverage-badge`) :**
+   * Exécuté sur `push` vers `main` après réussite de `test-and-verify`.
+   * Met à jour `.github/badges/coverage.svg` dans le dépôt uniquement si le pourcentage ou le rendu a changé (`[skip ci]`).
+3. **Déploiement continu (`deploy-pages`) :**
+   * Exécuté après réussite de `test-and-verify`.
+   * Publie uniquement le contenu de `src/` sur **GitHub Pages**.
 
 ### Correspondance avec les environnements du cours
 

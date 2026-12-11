@@ -7,7 +7,7 @@ on:
     branches: ["main"]
   workflow_dispatch:
 
-# Permissions minimales par défaut ; Pages n'est élevé que sur le job de déploiement
+# Permissions minimales par défaut ; Pages et l'écriture du badge ne sont élevés que sur leurs jobs dédiés
 permissions:
   contents: read
 
@@ -35,12 +35,32 @@ jobs:
       - name: Installer les dépendances npm
         run: npm ci
 
-      - name: Exécuter les tests unitaires
-        run: npm run test:unit
+      - name: Exécuter les tests unitaires avec couverture
+        run: npm run test:coverage
+
+      - name: Générer le badge de couverture local (SVG)
+        run: npm run badge:coverage
+
+      - name: Publier le rapport de couverture (LCOV)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-lcov
+          path: coverage/lcov.info
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Transférer le badge de couverture généré
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-badge
+          path: .github/badges/coverage.svg
+          retention-days: 1
 
       - name: Installer Chromium (headless shell) et ses dépendances
         run: npx playwright install --with-deps --only-shell chromium
-        
+
       - name: Exécuter les tests fonctionnels (E2E)
         run: npm run test:e2e
 
@@ -51,6 +71,38 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  update-coverage-badge:
+    needs: test-and-verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Récupérer le dépôt sur main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Récupérer le badge de couverture généré
+        uses: actions/download-artifact@v8
+        with:
+          name: coverage-badge
+          path: .github/badges
+
+      - name: Actualiser le badge dans le dépôt si modifié
+        run: |
+          if git diff --quiet -- .github/badges/coverage.svg && [ -z "$(git status --porcelain -- .github/badges/coverage.svg)" ]; then
+            echo "Badge de couverture inchangé, aucun commit nécessaire."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add .github/badges/coverage.svg
+          git commit -m "chore(ci): actualiser le badge de couverture [skip ci]"
+          git pull --rebase origin main
+          git push
 
   deploy-pages:
     needs: test-and-verify

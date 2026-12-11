@@ -14,11 +14,14 @@ Workflow aligné sur `.github/workflows/ci-cd.yml` pour garantir que le job `tes
 ## Ce que vérifie la CI (`.github/workflows/ci-cd.yml`)
 1. **Job `test-and-verify`** (sur `push` et `pull_request` vers `main`, Node `24`) :
    - `npm ci`
-   - `npm run test:unit`
+   - `npm run test:coverage` (tests unitaires `node --test --experimental-test-coverage` + `coverage/lcov.info`)
+   - `npm run badge:coverage` (génération locale de `.github/badges/coverage.svg`)
    - `npx playwright install --with-deps --only-shell chromium`
    - `npm run test:e2e`
-   - Upload de `playwright-report/` en cas d'échec.
-2. **Job `deploy-pages`** (sur `push` vers `main` après succès de `test-and-verify`) :
+   - Upload de `coverage/lcov.info` et de `playwright-report/` (en cas d'échec).
+2. **Job `update-coverage-badge`** (sur `push` vers `main` après succès de `test-and-verify`) :
+   - Met à jour `.github/badges/coverage.svg` si modifié (`[skip ci]`).
+3. **Job `deploy-pages`** (après succès de `test-and-verify`) :
    - Empaquette et déploie uniquement le contenu du dossier `src/` sur GitHub Pages.
 
 ## Checklist de vérification locale
