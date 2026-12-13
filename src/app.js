@@ -3,6 +3,8 @@ import {
   evaluatePassWindow,
   computeTelemetryStats,
   filterTelemetryFrames,
+  formatTelemetryTimestamp,
+  formatTelemetryCsv,
 } from "./telemetry.js";
 
 function createCell(doc, text) {
@@ -11,9 +13,19 @@ function createCell(doc, text) {
   return td;
 }
 
+function createTimestampCell(doc, isoTimestamp) {
+  const td = doc.createElement("td");
+  const timeEl = doc.createElement("time");
+  timeEl.setAttribute("datetime", isoTimestamp);
+  timeEl.textContent = formatTelemetryTimestamp(isoTimestamp);
+  td.appendChild(timeEl);
+  return td;
+}
+
 function buildTelemetryRow(doc, item) {
   const tr = doc.createElement("tr");
   tr.append(
+    createTimestampCell(doc, item.receivedAt),
     createCell(doc, item.satId),
     createCell(doc, item.version),
     createCell(doc, Number.isNaN(item.battery) ? "N/A" : `${item.battery}%`),
@@ -22,6 +34,19 @@ function buildTelemetryRow(doc, item) {
     createCell(doc, item.alert ? "ALERTE" : "OK")
   );
   return tr;
+}
+
+function downloadCsvFile(doc, filename, content) {
+  const urlApi = doc.defaultView?.URL ?? URL;
+  const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
+  const objectUrl = urlApi.createObjectURL(blob);
+  const link = doc.createElement("a");
+  link.href = objectUrl;
+  link.setAttribute("download", filename);
+  doc.body.appendChild(link);
+  link.click();
+  link.remove();
+  urlApi.revokeObjectURL(objectUrl);
 }
 
 export function initApp(doc = document) {
@@ -37,6 +62,7 @@ export function initApp(doc = document) {
   const countAlert = doc.getElementById("count-alert");
   const statusFilter = doc.getElementById("status-filter");
   const emptyLog = doc.getElementById("empty-log");
+  const exportBtn = doc.getElementById("export-csv-btn");
 
   if (!form || !input || !tbody) return;
 
@@ -58,6 +84,7 @@ export function initApp(doc = document) {
     if (countTotal) countTotal.textContent = String(stats.total);
     if (countOk) countOk.textContent = String(stats.ok);
     if (countAlert) countAlert.textContent = String(stats.alert);
+    if (exportBtn) exportBtn.disabled = history.length === 0;
 
     const activeFilter = statusFilter?.value || "all";
     const visibleFrames = filterTelemetryFrames(history, activeFilter);
@@ -77,6 +104,16 @@ export function initApp(doc = document) {
 
   elevationInput?.addEventListener("input", updatePass);
   statusFilter?.addEventListener("change", renderJournal);
+  exportBtn?.addEventListener("click", () => {
+    if (history.length === 0) return;
+    const csv = formatTelemetryCsv(history);
+    downloadCsvFile(doc, "telemetrie-cubesat.csv", csv);
+    if (feedback) {
+      feedback.textContent = `Export CSV téléchargé (${history.length} trame(s) archivée(s)).`;
+      feedback.className = "feedback ok";
+    }
+  });
+
   updatePass();
   renderJournal();
 

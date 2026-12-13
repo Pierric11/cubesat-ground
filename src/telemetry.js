@@ -1,9 +1,17 @@
+function toValidDate(value) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new Error("Horodatage invalide");
+  }
+  return date;
+}
+
 /**
  * Parse une ligne de télémétrie simplifiée au format :
  * - v1 : "SAT1|BAT:78|TEMP:24|MODE:NOMINAL"
  * - v2 : "V2|SAT1|BAT:78|TEMP:24|SOLAR:1|MODE:NOMINAL"
  */
-export function parseTelemetryFrame(rawLine) {
+export function parseTelemetryFrame(rawLine, receivedAt = new Date()) {
   if (typeof rawLine !== "string" || rawLine.trim() === "") {
     return { valid: false, error: "Trame vide ou invalide" };
   }
@@ -42,6 +50,7 @@ export function parseTelemetryFrame(rawLine) {
   }
 
   const alert = battery < 20 || temp > 45;
+  const timestamp = toValidDate(receivedAt).toISOString();
 
   return {
     valid: true,
@@ -52,6 +61,7 @@ export function parseTelemetryFrame(rawLine) {
     solarActive: isV2 ? fields.SOLAR === "1" : null,
     mode: fields.MODE || "UNKNOWN",
     alert,
+    receivedAt: timestamp,
     raw: rawLine.trim(),
   };
 }
@@ -106,4 +116,61 @@ export function filterTelemetryFrames(frames, filter = "all") {
   }
   const wantAlert = filter === "alert";
   return frames.filter((frame) => Boolean(frame?.alert) === wantAlert);
+}
+
+function pad2(value) {
+  return String(value).padStart(2, "0");
+}
+
+/**
+ * Formate un horodatage UTC ISO-8601 en chaîne lisible (JJ/MM/AAAA HH:MM:SS UTC).
+ */
+export function formatTelemetryTimestamp(isoTimestamp) {
+  if (typeof isoTimestamp !== "string" && !(isoTimestamp instanceof Date)) {
+    throw new Error("Horodatage invalide");
+  }
+  const date = toValidDate(isoTimestamp);
+  const day = pad2(date.getUTCDate());
+  const month = pad2(date.getUTCMonth() + 1);
+  const year = date.getUTCFullYear();
+  const hours = pad2(date.getUTCHours());
+  const minutes = pad2(date.getUTCMinutes());
+  const seconds = pad2(date.getUTCSeconds());
+  return `${day}/${month}/${year} ${hours}:${minutes}:${seconds} UTC`;
+}
+
+function escapeCsvCell(value) {
+  const str = value === null || value === undefined ? "" : String(value);
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replaceAll('"', '""')}"`;
+  }
+  return str;
+}
+
+const CSV_HEADER =
+  "horodatage_utc,satellite,format,batterie,temperature,mode,etat";
+
+/**
+ * Sérialise les trames archivées au format CSV sans altérer les données source.
+ */
+export function formatTelemetryCsv(frames) {
+  if (!Array.isArray(frames) || frames.length === 0) {
+    return CSV_HEADER;
+  }
+
+  const rows = frames.map((frame) =>
+    [
+      frame.receivedAt ?? "",
+      frame.satId,
+      frame.version,
+      Number.isNaN(frame.battery) ? "" : frame.battery,
+      Number.isNaN(frame.temp) ? "" : frame.temp,
+      frame.mode,
+      frame.alert ? "ALERTE" : "OK",
+    ]
+      .map(escapeCsvCell)
+      .join(",")
+  );
+
+  return [CSV_HEADER, ...rows].join("\n");
 }

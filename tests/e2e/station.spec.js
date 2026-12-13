@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { test, expect } from "@playwright/test";
 
 test("affiche la fenêtre de passage et archive une trame décodée", async ({ page }) => {
@@ -120,4 +121,68 @@ test("affiche un message dédié lorsque aucune trame archivée ne correspond au
   await expect(page.locator("#count-total")).toHaveText("1");
   await expect(page.locator("#count-ok")).toHaveText("1");
   await expect(page.locator("#count-alert")).toHaveText("0");
+});
+
+test("associe et affiche un horodatage UTC lisible pour chaque trame archivée", async ({ page }) => {
+  await page.goto("/");
+
+  await page.fill("#telemetry-input", "SAT1|BAT:82|TEMP:23|MODE:NOMINAL");
+  await page.click('button[type="submit"]');
+
+  const timeLocator = page.locator("#telemetry-rows tr").first().locator("time");
+  await expect(timeLocator).toBeVisible();
+  await expect(timeLocator).toHaveAttribute(
+    "datetime",
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+  );
+  await expect(timeLocator).toContainText(/\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2} UTC/);
+});
+
+test("désactive l'export CSV sans trame puis exporte toutes les archives sans les altérer", async ({ page }) => {
+  await page.goto("/");
+
+  const exportBtn = page.locator("#export-csv-btn");
+  await expect(exportBtn).toBeVisible();
+  await expect(exportBtn).toHaveText("Exporter en CSV");
+  await expect(exportBtn).toBeDisabled();
+  await expect(page.locator("#export-scope-note")).toContainText("toutes les trames archivées");
+
+  await page.fill("#telemetry-input", "SAT1|BAT:82|TEMP:23|MODE:NOMINAL");
+  await page.click('button[type="submit"]');
+  await page.fill("#telemetry-input", "SAT1|BAT:10|TEMP:23|MODE:SAFE");
+  await page.click('button[type="submit"]');
+
+  await expect(exportBtn).toBeEnabled();
+
+  // Active un filtre d'affichage : l'export doit tout de même exporter toutes les archives
+  await page.selectOption("#status-filter", "ok");
+  await expect(page.locator("#telemetry-rows tr")).toHaveCount(1);
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    exportBtn.click(),
+  ]);
+
+  expect(download.suggestedFilename()).toBe("telemetrie-cubesat.csv");
+  const downloadPath = await download.path();
+  const csvContent = fs.readFileSync(downloadPath, "utf8").trim();
+  const lines = csvContent.split(/\r?\n/);
+
+  expect(lines).toHaveLength(3);
+  expect(lines[0]).toBe(
+    "horodatage_utc,satellite,format,batterie,temperature,mode,etat"
+  );
+  expect(lines[1]).toMatch(
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z,SAT1,v1,10,23,SAFE,ALERTE$/
+  );
+  expect(lines[2]).toMatch(
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z,SAT1,v1,82,23,NOMINAL,OK$/
+  );
+
+  // Vérifie que les archives et compteurs restent intacts après export
+  await expect(page.locator("#count-total")).toHaveText("2");
+  await expect(page.locator("#count-ok")).toHaveText("1");
+  await expect(page.locator("#count-alert")).toHaveText("1");
+  await page.selectOption("#status-filter", "all");
+  await expect(page.locator("#telemetry-rows tr")).toHaveCount(2);
 });

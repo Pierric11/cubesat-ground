@@ -39,18 +39,25 @@
             <span class="counter-item counter-ok">OK : <strong id="count-ok">0</strong></span>
             <span class="counter-item counter-alert">ALERTE : <strong id="count-alert">0</strong></span>
           </div>
-          <div class="filter-group">
-            <label for="status-filter">Filtrer par état :</label>
-            <select id="status-filter" name="status-filter">
-              <option value="all">Toutes</option>
-              <option value="ok">OK</option>
-              <option value="alert">ALERTE</option>
-            </select>
+          <div class="journal-actions">
+            <div class="filter-group">
+              <label for="status-filter">Filtrer par état :</label>
+              <select id="status-filter" name="status-filter">
+                <option value="all">Toutes</option>
+                <option value="ok">OK</option>
+                <option value="alert">ALERTE</option>
+              </select>
+            </div>
+            <button id="export-csv-btn" type="button" disabled>Exporter en CSV</button>
           </div>
         </div>
+        <p id="export-scope-note" class="export-note">
+          L'export inclut toutes les trames archivées (indépendamment du filtre).
+        </p>
         <table>
           <thead>
             <tr>
+              <th>Horodatage (UTC)</th>
               <th>Satellite</th>
               <th>Format</th>
               <th>Batterie</th>

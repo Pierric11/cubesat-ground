@@ -5,6 +5,8 @@ import {
   evaluatePassWindow,
   computeTelemetryStats,
   filterTelemetryFrames,
+  formatTelemetryTimestamp,
+  formatTelemetryCsv,
 } from "../../src/telemetry.js";
 
 test("parse une trame v1 nominale", () => {
@@ -105,5 +107,69 @@ test("rejette un filtre d'état inconnu", () => {
   assert.throws(
     () => filterTelemetryFrames([], "invalid"),
     /Filtre d'état invalide/
+  );
+});
+
+test("associe automatiquement un horodatage UTC ISO-8601 à chaque trame valide", () => {
+  const fixedDate = new Date("2026-12-13T21:32:45.123Z");
+  const res = parseTelemetryFrame("SAT1|BAT:82|TEMP:23", fixedDate);
+  assert.equal(res.valid, true);
+  assert.equal(res.receivedAt, "2026-12-13T21:32:45.123Z");
+
+  const autoRes = parseTelemetryFrame("SAT1|BAT:82|TEMP:23");
+  assert.match(
+    autoRes.receivedAt,
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+  );
+
+  assert.throws(
+    () => parseTelemetryFrame("SAT1|BAT:82|TEMP:23", "date-invalide"),
+    /Horodatage invalide/
+  );
+});
+
+test("formate un horodatage UTC de manière lisible pour l'opérateur", () => {
+  assert.equal(
+    formatTelemetryTimestamp("2026-12-13T09:05:04.000Z"),
+    "13/12/2026 09:05:04 UTC"
+  );
+  assert.throws(
+    () => formatTelemetryTimestamp("invalide"),
+    /Horodatage invalide/
+  );
+});
+
+test("sérialise les trames archivées en CSV sans altérer les données d'origine", () => {
+  const ts1 = new Date("2026-12-13T21:00:00.000Z");
+  const ts2 = new Date("2026-12-13T21:05:10.000Z");
+  const frameOk = parseTelemetryFrame("SAT1|BAT:82|TEMP:-5|MODE:NOMINAL", ts1);
+  const frameAlert = parseTelemetryFrame(
+    'V2|SAT,2|BAT:10|TEMP:50|SOLAR:1|MODE:SAFE"1',
+    ts2
+  );
+  const archive = [frameAlert, frameOk];
+
+  const csv = formatTelemetryCsv(archive);
+  const lines = csv.split("\n");
+
+  assert.equal(
+    lines[0],
+    "horodatage_utc,satellite,format,batterie,temperature,mode,etat"
+  );
+  assert.equal(
+    lines[1],
+    '2026-12-13T21:05:10.000Z,"SAT,2",v2,10,50,"SAFE""1",ALERTE'
+  );
+  assert.equal(
+    lines[2],
+    "2026-12-13T21:00:00.000Z,SAT1,v1,82,-5,NOMINAL,OK"
+  );
+  assert.equal(archive.length, 2);
+});
+
+test("génère uniquement l'en-tête CSV lorsqu'aucune trame n'est archivée", () => {
+  assert.equal(
+    formatTelemetryCsv([]),
+    "horodatage_utc,satellite,format,batterie,temperature,mode,etat"
   );
 });
