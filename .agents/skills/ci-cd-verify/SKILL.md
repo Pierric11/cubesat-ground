@@ -23,7 +23,10 @@ Workflow aligné sur `.github/workflows/ci-cd.yml` pour garantir que le job `tes
    - Met à jour `.github/badges/coverage.svg` si modifié (`[skip ci]`).
 3. **Jobs `package-pages` → `deploy-pages`** (après succès de `test-and-verify`) :
    - `package-pages` empaquette uniquement `src/` via `actions/upload-pages-artifact@v5`.
-   - `deploy-pages` (`needs: package-pages`) déploie l'artefact `github-pages` sur GitHub Pages.
+   - `deploy-pages` (`needs: package-pages`) déploie l'artefact `github-pages` sur GitHub Pages et expose `outputs.page_url`.
+4. **Job `smoke-test`** (`needs: deploy-pages`) :
+   - Exécute `npm run test:smoke` (`playwright.smoke.config.js`) contre `SMOKE_URL=${{ needs.deploy-pages.outputs.page_url }}` après déploiement.
+   - Upload `playwright-report-smoke/` en cas d'échec.
 
 ## Checklist de vérification locale
 1. **Contrôle statique de `src/`** :

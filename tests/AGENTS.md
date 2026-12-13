@@ -11,6 +11,8 @@
   - Écrits avec les modules natifs Node.js (`import test from "node:test"` et `import assert from "node:assert/strict"`).
   - Couvrent les cas nominaux, les cas limites (seuils `BAT = 20`, `TEMP = 45`, élévation `15°`) et les entrées invalides ou tronquées.
   - Doivent s'exécuter rapidement sans navigateur ni serveur HTTP.
+- **`tests/smoke/*.spec.js` (Tests de fumée post-déploiement)** :
+  - Configurés dans `playwright.smoke.config.js` (sans `webServer` local) et exécutés après `deploy-pages` via `npm run test:smoke` contre `SMOKE_URL`.
 
 ## Conventions de nommage et vérification
 - Rédiger les intitulés `test("...", ...)` en français, sous forme d'énoncés comportementaux clairs.

@@ -62,6 +62,7 @@ Une alerte (`alert: true`) est déclenchée lorsque la batterie est inférieure 
 | `npm run test:coverage` | Exécute les tests unitaires avec couverture V8 native (`coverage/lcov.info`) | `node --test --experimental-test-coverage` |
 | `npm run badge:coverage` | Génère le badge SVG local `.github/badges/coverage.svg` à partir de `coverage/lcov.info` | `scripts/coverage-badge.mjs` |
 | `npm run test:e2e` | Exécute les tests fonctionnels dans un navigateur headless | Playwright |
+| `npm run test:smoke` | Exécute le test de fumée post-déploiement sur `SMOKE_URL` | Playwright (`playwright.smoke.config.js`) |
 | `npm test` | Enchaîne les tests unitaires puis les tests fonctionnels | `node --test` + Playwright |
 
 ## Pipeline CI/CD et environnements
@@ -77,9 +78,12 @@ Le workflow `.github/workflows/ci-cd.yml` est déclenché automatiquement à cha
 2. **Actualisation du badge (`update-coverage-badge`) :**
    * Exécuté sur `push` vers `main` après réussite de `test-and-verify`.
    * Met à jour `.github/badges/coverage.svg` dans le dépôt uniquement si le pourcentage ou le rendu a changé (`[skip ci]`).
-3. **Déploiement continu (`deploy-pages`) :**
+3. **Empaquetage & Déploiement continu (`package-pages` → `deploy-pages`) :**
    * Exécuté après réussite de `test-and-verify`.
-   * Publie uniquement le contenu de `src/` sur **GitHub Pages**.
+   * Empaquette et publie uniquement le contenu de `src/` sur **GitHub Pages**.
+4. **Test de fumée post-déploiement (`smoke-test`) :**
+   * Exécuté uniquement après réussite de `deploy-pages` sur l'URL déployée (`page_url`).
+   * Vérifie la réponse HTTP `200`, le chargement de l'interface, la visibilité des éléments clés et l'absence d'erreurs JavaScript critiques (avec tentatives espacées pour la propagation GitHub Pages).
 
 ### Correspondance avec les environnements du cours
 

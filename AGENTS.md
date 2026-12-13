@@ -15,6 +15,7 @@ Application web statique (Vanilla JS, ES Modules, HTML/CSS) simulant la récepti
 - `npm start` : démarre le serveur local sur `http://127.0.0.1:4173`.
 - `npm run test:unit` : exécute les tests unitaires (`node --test tests/unit/*.test.js`).
 - `npm run test:e2e` : exécute les tests fonctionnels Playwright (`playwright test`).
+- `SMOKE_URL=<url> npm run test:smoke` : exécute le test de fumée post-déploiement (`playwright test -c playwright.smoke.config.js`).
 - `npm test` : exécute les tests unitaires puis les tests E2E.
 
 ## Contraintes d'architecture strictes

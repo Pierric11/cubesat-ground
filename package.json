@@ -12,6 +12,7 @@
     "test:coverage": "node --input-type=module -e \"import fs from 'node:fs'; fs.mkdirSync('coverage', { recursive: true });\" && node --test --experimental-test-coverage \"--test-coverage-include=src/**/*.js\" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info tests/unit/*.test.js",
     "badge:coverage": "node scripts/coverage-badge.mjs",
     "test:e2e": "playwright test",
+    "test:smoke": "playwright test -c playwright.smoke.config.js",
     "test": "npm run test:unit && npm run test:e2e"
   },
   "devDependencies": {
