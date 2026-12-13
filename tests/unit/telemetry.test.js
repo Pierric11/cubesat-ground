@@ -7,6 +7,9 @@ import {
   filterTelemetryFrames,
   formatTelemetryTimestamp,
   formatTelemetryCsv,
+  detectAlertReasons,
+  formatAlertReasons,
+  getAlertHistory,
 } from "../../src/telemetry.js";
 
 test("parse une trame v1 nominale", () => {
@@ -172,4 +175,44 @@ test("génère uniquement l'en-tête CSV lorsqu'aucune trame n'est archivée", (
     formatTelemetryCsv([]),
     "horodatage_utc,satellite,format,batterie,temperature,mode,etat"
   );
+});
+
+test("identifie les motifs d'alerte selon les seuils existants sans nouveau seuil", () => {
+  assert.deepEqual(detectAlertReasons(20, 45), []);
+  assert.deepEqual(detectAlertReasons(19, 45), ["Batterie faible"]);
+  assert.deepEqual(detectAlertReasons(20, 46), ["Température anormale"]);
+  assert.deepEqual(detectAlertReasons(10, 60), [
+    "Batterie faible",
+    "Température anormale",
+  ]);
+
+  const nominal = parseTelemetryFrame("SAT1|BAT:20|TEMP:45|MODE:NOMINAL");
+  assert.equal(nominal.alert, false);
+  assert.deepEqual(nominal.alertReasons, []);
+
+  const combined = parseTelemetryFrame("SAT1|BAT:15|TEMP:60|MODE:SAFE");
+  assert.equal(combined.alert, true);
+  assert.deepEqual(combined.alertReasons, [
+    "Batterie faible",
+    "Température anormale",
+  ]);
+});
+
+test("formate les motifs d'alerte et extrait l'historique des alertes", () => {
+  assert.equal(formatAlertReasons([]), "—");
+  assert.equal(formatAlertReasons(["Batterie faible"]), "Batterie faible");
+  assert.equal(
+    formatAlertReasons(["Batterie faible", "Température anormale"]),
+    "Batterie faible, Température anormale"
+  );
+
+  const ok = parseTelemetryFrame("SAT1|BAT:82|TEMP:23");
+  const alert1 = parseTelemetryFrame("SAT2|BAT:10|TEMP:23");
+  const alert2 = parseTelemetryFrame("SAT3|BAT:10|TEMP:75");
+  const archive = [alert2, alert1, ok];
+
+  const alertsOnly = getAlertHistory(archive);
+  assert.deepEqual(alertsOnly, [alert2, alert1]);
+  assert.equal(archive.length, 3);
+  assert.deepEqual(getAlertHistory([]), []);
 });

@@ -49,7 +49,8 @@ export function parseTelemetryFrame(rawLine, receivedAt = new Date()) {
     return { valid: false, error: "Valeurs BAT ou TEMP invalides" };
   }
 
-  const alert = battery < 20 || temp > 45;
+  const alertReasons = detectAlertReasons(battery, temp);
+  const alert = alertReasons.length > 0;
   const timestamp = toValidDate(receivedAt).toISOString();
 
   return {
@@ -61,6 +62,7 @@ export function parseTelemetryFrame(rawLine, receivedAt = new Date()) {
     solarActive: isV2 ? fields.SOLAR === "1" : null,
     mode: fields.MODE || "UNKNOWN",
     alert,
+    alertReasons,
     receivedAt: timestamp,
     raw: rawLine.trim(),
   };
@@ -173,4 +175,35 @@ export function formatTelemetryCsv(frames) {
   );
 
   return [CSV_HEADER, ...rows].join("\n");
+}
+
+/**
+ * Identifie les motifs d'alerte selon les seuils existants (BAT < 20 ou TEMP > 45).
+ */
+export function detectAlertReasons(battery, temp) {
+  const reasons = [];
+  if (battery < 20) {
+    reasons.push("Batterie faible");
+  }
+  if (temp > 45) {
+    reasons.push("Température anormale");
+  }
+  return reasons;
+}
+
+/**
+ * Formate la liste des motifs d'alerte pour affichage dans l'interface.
+ */
+export function formatAlertReasons(reasons) {
+  if (!Array.isArray(reasons) || reasons.length === 0) {
+    return "—";
+  }
+  return reasons.join(", ");
+}
+
+/**
+ * Extrait l'historique des trames en alerte sans modifier les archives.
+ */
+export function getAlertHistory(frames) {
+  return filterTelemetryFrames(frames, "alert");
 }

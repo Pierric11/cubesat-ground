@@ -64,11 +64,27 @@
               <th>Température</th>
               <th>Mode</th>
               <th>État</th>
+              <th>Motif de l'alerte</th>
             </tr>
           </thead>
           <tbody id="telemetry-rows"></tbody>
         </table>
         <p id="empty-log" class="empty-log">Aucune trame archivée.</p>
+      </section>
+
+      <section class="card" id="alert-history-section">
+        <h2>Historique des alertes</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Horodatage (UTC)</th>
+              <th>Satellite</th>
+              <th>Motifs</th>
+            </tr>
+          </thead>
+          <tbody id="alert-history-rows"></tbody>
+        </table>
+        <p id="empty-alerts" class="empty-log">Aucune alerte enregistrée.</p>
       </section>
     </main>
 

@@ -5,6 +5,8 @@ import {
   filterTelemetryFrames,
   formatTelemetryTimestamp,
   formatTelemetryCsv,
+  formatAlertReasons,
+  getAlertHistory,
 } from "./telemetry.js";
 
 function createCell(doc, text) {
@@ -31,7 +33,18 @@ function buildTelemetryRow(doc, item) {
     createCell(doc, Number.isNaN(item.battery) ? "N/A" : `${item.battery}%`),
     createCell(doc, Number.isNaN(item.temp) ? "N/A" : `${item.temp}°C`),
     createCell(doc, item.mode),
-    createCell(doc, item.alert ? "ALERTE" : "OK")
+    createCell(doc, item.alert ? "ALERTE" : "OK"),
+    createCell(doc, formatAlertReasons(item.alertReasons))
+  );
+  return tr;
+}
+
+function buildAlertHistoryRow(doc, item) {
+  const tr = doc.createElement("tr");
+  tr.append(
+    createTimestampCell(doc, item.receivedAt),
+    createCell(doc, item.satId),
+    createCell(doc, formatAlertReasons(item.alertReasons))
   );
   return tr;
 }
@@ -63,6 +76,8 @@ export function initApp(doc = document) {
   const statusFilter = doc.getElementById("status-filter");
   const emptyLog = doc.getElementById("empty-log");
   const exportBtn = doc.getElementById("export-csv-btn");
+  const alertHistoryRows = doc.getElementById("alert-history-rows");
+  const emptyAlerts = doc.getElementById("empty-alerts");
 
   if (!form || !input || !tbody) return;
 
@@ -99,6 +114,16 @@ export function initApp(doc = document) {
         history.length === 0
           ? "Aucune trame archivée."
           : "Aucune trame ne correspond au filtre sélectionné.";
+    }
+
+    const alertFrames = getAlertHistory(history);
+    if (alertHistoryRows) {
+      alertHistoryRows.replaceChildren(
+        ...alertFrames.map((item) => buildAlertHistoryRow(doc, item))
+      );
+    }
+    if (emptyAlerts) {
+      emptyAlerts.hidden = alertFrames.length > 0;
     }
   };
 

@@ -186,3 +186,64 @@ test("désactive l'export CSV sans trame puis exporte toutes les archives sans l
   await page.selectOption("#status-filter", "all");
   await expect(page.locator("#telemetry-rows tr")).toHaveCount(2);
 });
+
+test("affiche l'historique des alertes vide à l'ouverture", async ({ page }) => {
+  await page.goto("/");
+
+  await expect(
+    page.getByRole("heading", { name: /Historique des alertes/i })
+  ).toBeVisible();
+  await expect(page.locator("#alert-history-rows tr")).toHaveCount(0);
+  await expect(page.locator("#empty-alerts")).toBeVisible();
+  await expect(page.locator("#empty-alerts")).toContainText("Aucune alerte");
+});
+
+test("affiche le motif détaillé des alertes dans le journal et l'historique des alertes", async ({ page }) => {
+  await page.goto("/");
+
+  // 1. Trame OK -> aucun motif d'alerte dans le journal, absente de l'historique des alertes
+  await page.fill("#telemetry-input", "SAT1|BAT:82|TEMP:23|MODE:NOMINAL");
+  await page.click('button[type="submit"]');
+  await expect(page.locator("#telemetry-rows tr").first()).toContainText("—");
+  await expect(page.locator("#alert-history-rows tr")).toHaveCount(0);
+
+  // 2. Batterie faible seule
+  await page.fill("#telemetry-input", "SAT1|BAT:10|TEMP:23|MODE:SAFE");
+  await page.click('button[type="submit"]');
+  await expect(page.locator("#telemetry-rows tr").first()).toContainText("Batterie faible");
+
+  // 3. Température anormale seule
+  await page.fill("#telemetry-input", "SAT2|BAT:82|TEMP:75|MODE:NOMINAL");
+  await page.click('button[type="submit"]');
+  await expect(page.locator("#telemetry-rows tr").first()).toContainText("Température anormale");
+
+  // 4. Anomalie multiple (batterie faible + température anormale)
+  await page.fill("#telemetry-input", "SAT3|BAT:15|TEMP:60|MODE:SAFE");
+  await page.click('button[type="submit"]');
+  await expect(page.locator("#telemetry-rows tr").first()).toContainText(
+    "Batterie faible, Température anormale"
+  );
+
+  // Vérifie l'historique des alertes (3 alertes uniquement, avec horodatage UTC, satellite et motifs)
+  await expect(page.locator("#empty-alerts")).toBeHidden();
+  const alertRows = page.locator("#alert-history-rows tr");
+  await expect(alertRows).toHaveCount(3);
+  await expect(alertRows.nth(0)).toContainText("SAT3");
+  await expect(alertRows.nth(0)).toContainText("Batterie faible, Température anormale");
+  await expect(alertRows.nth(0).locator("time")).toHaveAttribute(
+    "datetime",
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+  );
+  await expect(alertRows.nth(1)).toContainText("SAT2");
+  await expect(alertRows.nth(1)).toContainText("Température anormale");
+  await expect(alertRows.nth(2)).toContainText("SAT1");
+  await expect(alertRows.nth(2)).toContainText("Batterie faible");
+
+  // Le filtrage du journal principal sur OK ne vide pas l'historique des alertes ni les compteurs
+  await page.selectOption("#status-filter", "ok");
+  await expect(page.locator("#telemetry-rows tr")).toHaveCount(1);
+  await expect(page.locator("#alert-history-rows tr")).toHaveCount(3);
+  await expect(page.locator("#count-total")).toHaveText("4");
+  await expect(page.locator("#count-ok")).toHaveText("1");
+  await expect(page.locator("#count-alert")).toHaveText("3");
+});
