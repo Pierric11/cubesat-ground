@@ -35,3 +35,4 @@ Consulter et activer les skills dans `.agents/skills/` selon le besoin :
 - `playwright-e2e` : écriture, exécution et diagnostic des tests d'acceptation Playwright.
 - `telemetry-unit-test` : tests unitaires `node --test` sur `src/telemetry.js`.
 - `ci-cd-verify` : vérification locale avant push vis-à-vis de `.github/workflows/ci-cd.yml`.
+- `coverage-badge` : ajout réutilisable d'une mesure de couverture et d'un badge SVG local sans service tiers.

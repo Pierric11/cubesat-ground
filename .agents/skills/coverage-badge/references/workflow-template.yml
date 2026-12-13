@@ -1,0 +1,104 @@
+# Modèle réutilisable de jobs CI/CD pour la mesure de couverture
+# et la mise à jour d'un badge SVG local sans service tiers.
+#
+# À adapter selon la branche cible (ex. main) et le dossier statique Pages (ex. src ou dist).
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - run: npm ci
+      - run: npm run test:coverage
+      - run: npm run badge:coverage
+
+      - name: Publier le rapport LCOV
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-lcov
+          path: coverage/lcov.info
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Transférer le badge généré
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-badge
+          path: .github/badges/coverage.svg
+          retention-days: 1
+
+  update-coverage-badge:
+    needs: test-and-verify
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: coverage-badge
+          path: .github/badges
+
+      - name: Actualiser le badge si modifié
+        run: |
+          if git diff --quiet -- .github/badges/coverage.svg && [ -z "$(git status --porcelain -- .github/badges/coverage.svg)" ]; then
+            echo "Badge inchangé."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add .github/badges/coverage.svg
+          git commit -m "chore(ci): actualiser le badge de couverture [skip ci]"
+          git pull --rebase origin main
+          git push
+
+  # Si le dépôt déploie aussi sur GitHub Pages, séparer empaquetage et déploiement
+  # pour éviter la race condition sur l'artefact github-pages :
+  package-pages:
+    needs: test-and-verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: "src"
+
+  deploy-pages:
+    needs: package-pages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: "pages"
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
