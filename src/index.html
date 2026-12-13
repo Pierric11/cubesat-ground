@@ -33,6 +33,21 @@
 
       <section class="card">
         <h2>Journal télémétrie</h2>
+        <div class="journal-toolbar">
+          <div id="telemetry-counters" class="counters" aria-live="polite">
+            <span class="counter-item">Total : <strong id="count-total">0</strong></span>
+            <span class="counter-item counter-ok">OK : <strong id="count-ok">0</strong></span>
+            <span class="counter-item counter-alert">ALERTE : <strong id="count-alert">0</strong></span>
+          </div>
+          <div class="filter-group">
+            <label for="status-filter">Filtrer par état :</label>
+            <select id="status-filter" name="status-filter">
+              <option value="all">Toutes</option>
+              <option value="ok">OK</option>
+              <option value="alert">ALERTE</option>
+            </select>
+          </div>
+        </div>
         <table>
           <thead>
             <tr>
@@ -46,6 +61,7 @@
           </thead>
           <tbody id="telemetry-rows"></tbody>
         </table>
+        <p id="empty-log" class="empty-log">Aucune trame archivée.</p>
       </section>
     </main>
 

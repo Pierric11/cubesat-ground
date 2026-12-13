@@ -66,3 +66,44 @@ export function evaluatePassWindow(elevationDeg, minElevationDeg = 15) {
     minElevationDeg,
   };
 }
+
+/**
+ * Calcule les compteurs (total, OK, ALERTE) à partir des trames archivées.
+ */
+export function computeTelemetryStats(frames) {
+  if (!Array.isArray(frames) || frames.length === 0) {
+    return { total: 0, ok: 0, alert: 0 };
+  }
+
+  let alertCount = 0;
+  for (const frame of frames) {
+    if (frame?.alert) {
+      alertCount += 1;
+    }
+  }
+
+  return {
+    total: frames.length,
+    ok: frames.length - alertCount,
+    alert: alertCount,
+  };
+}
+
+const VALID_FILTERS = new Set(["all", "ok", "alert"]);
+
+/**
+ * Retourne une vue filtrée des trames archivées sans modifier le tableau d'origine.
+ */
+export function filterTelemetryFrames(frames, filter = "all") {
+  if (!VALID_FILTERS.has(filter)) {
+    throw new Error(`Filtre d'état invalide : ${filter}`);
+  }
+  if (!Array.isArray(frames) || frames.length === 0) {
+    return [];
+  }
+  if (filter === "all") {
+    return [...frames];
+  }
+  const wantAlert = filter === "alert";
+  return frames.filter((frame) => Boolean(frame?.alert) === wantAlert);
+}
