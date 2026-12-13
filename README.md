@@ -1,6 +1,6 @@
 # Station Sol CubeSat 3U - MVP (Atelier DevOps)
 
-![Couverture des tests](./.github/badges/coverage.svg)
+![Couverture des tests](https://raw.githubusercontent.com/Pierric11/cubesat-ground/badges/coverage.svg)
 
 Application web statique (Vanilla JS, ES Modules) simulant l'interface de réception, de décodage et d'archivage de télémétrie de la station sol du projet CubeSat 3U.
 
@@ -76,8 +76,8 @@ Le workflow `.github/workflows/ci-cd.yml` est déclenché automatiquement à cha
    * Exécution des tests fonctionnels (`npm run test:e2e`).
    * *Si un test échoue, le job s'arrête et bloque les étapes suivantes.*
 2. **Actualisation du badge (`update-coverage-badge`) :**
-   * Exécuté sur `push` vers `main` après réussite de `test-and-verify`.
-   * Met à jour `.github/badges/coverage.svg` dans le dépôt uniquement si le pourcentage ou le rendu a changé (`[skip ci]`).
+   * Exécuté sur `push` ou `workflow_dispatch` vers `main` après réussite de `test-and-verify`.
+   * Publie `coverage.svg` sur la branche orpheline dédiée `badges` uniquement si le badge a changé, sans jamais créer de commit automatique sur `main`.
 3. **Empaquetage & Déploiement continu (`package-pages` → `deploy-pages`) :**
    * Exécuté après réussite de `test-and-verify`.
    * Empaquette et publie uniquement le contenu de `src/` sur **GitHub Pages**.

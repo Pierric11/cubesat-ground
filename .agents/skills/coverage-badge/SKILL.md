@@ -40,11 +40,11 @@ Skill réutilisable pour mesurer automatiquement la couverture des tests en CI, 
    - Sans exécution préalable : `node scripts/coverage-badge.mjs --pending` (crée `.github/badges/coverage.svg` avec `en attente`).
 
 ### 3. Intégrer le badge dans `README.md`
-Ajouter le lien relatif juste sous le titre principal du `README.md` :
+Ajouter le lien pointant vers le SVG hébergé sur la branche dédiée `badges` (sur dépôt public GitHub) juste sous le titre principal du `README.md` :
 ```markdown
-![Couverture des tests](./.github/badges/coverage.svg)
+![Couverture des tests](https://raw.githubusercontent.com/<proprietaire>/<depot>/badges/coverage.svg)
 ```
-Le chemin relatif fonctionne sur GitHub (y compris forks et PR) et en aperçu Markdown local, sans requête réseau externe ni pollution du dossier déployé sur Pages.
+Cette approche évite tout commit automatique sur `main` (fini les conflits `rejected (fetch first)`), sans requête vers un service tiers ni pollution du dossier déployé sur Pages.
 
 ### 4. Mettre à jour le workflow GitHub Actions
 S'appuyer sur le modèle [workflow-template.yml](./references/workflow-template.yml) :
@@ -52,14 +52,14 @@ S'appuyer sur le modèle [workflow-template.yml](./references/workflow-template.
    - Exécuter la commande de couverture (`npm run test:coverage`) puis `npm run badge:coverage`.
    - Publier `coverage/lcov.info` en artefact (optionnel).
    - Transférer `.github/badges/coverage.svg` via `actions/upload-artifact@v7` uniquement sur la branche cible (`push` ou `workflow_dispatch`).
-2. **Job de mise à jour (`update-coverage-badge`)** (`needs: test-and-verify`, `permissions: contents: write`) :
+2. **Job de mise à jour (`update-coverage-badge`)** (`needs: test-and-verify`, `permissions: contents: write`, `concurrency: group: "coverage-badge"`) :
    - Déclenché uniquement si `(github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/<branche>'`.
-   - Télécharger l'artefact avec `actions/download-artifact@v8`.
-   - Ne commiter (`[skip ci]`) et pousser (`git pull --rebase origin <branche> && git push`) que si le SVG a changé (`git diff --quiet`).
+   - Télécharger l'artefact dans `${{ runner.temp }}/coverage-badge` avec `actions/download-artifact@v8`.
+   - Basculer sur la branche orpheline `badges` (ou la créer automatiquement si elle n'existe pas encore sur `origin`), copier `coverage.svg` à sa racine et ne commiter/pousser sur `badges` que si le SVG a changé.
 3. **Coexistence avec GitHub Pages** :
    - Si le workflow déploie sur Pages, séparer `package-pages` (`actions/configure-pages` + `actions/upload-pages-artifact`) et `deploy-pages` (`needs: package-pages`, `actions/deploy-pages`) dans **deux jobs distincts** pour éviter la race condition d'indexation d'artefact lorsque plusieurs artefacts coexistent dans le même run.
 
 ## Validation
 - Les tests unitaires (y compris ceux du générateur de badge) et la commande de couverture passent (`npm run test:coverage`).
-- `.github/badges/coverage.svg` est un SVG XML valide dont le lien dans `README.md` pointe vers le bon chemin relatif.
-- Le workflow CI/CD respecte le principe du moindre privilège (`contents: write` limité au job `update-coverage-badge`) et les paramètres *Workflow permissions* du dépôt GitHub autorisent l'écriture par `GITHUB_TOKEN`.
+- Le badge généré est un SVG XML valide et l'URL dans `README.md` correspond à `https://raw.githubusercontent.com/<proprietaire>/<depot>/badges/coverage.svg`.
+- Le workflow CI/CD respecte le principe du moindre privilège (`contents: write` limité au job `update-coverage-badge`), ne crée aucun commit sur `main`, et les paramètres *Workflow permissions* du dépôt GitHub autorisent l'écriture par `GITHUB_TOKEN`.

@@ -20,7 +20,7 @@ Workflow aligné sur `.github/workflows/ci-cd.yml` pour garantir que le job `tes
    - `npm run test:e2e`
    - Upload de `coverage/lcov.info` et de `playwright-report/` (en cas d'échec).
 2. **Job `update-coverage-badge`** (sur `push` ou `workflow_dispatch` vers `main` après succès de `test-and-verify`) :
-   - Met à jour `.github/badges/coverage.svg` si modifié (`[skip ci]`).
+   - Publie `coverage.svg` sur la branche orpheline dédiée `badges` uniquement si le fichier a changé, sans créer de commit sur `main`.
 3. **Jobs `package-pages` → `deploy-pages`** (après succès de `test-and-verify`) :
    - `package-pages` empaquette uniquement `src/` via `actions/upload-pages-artifact@v5`.
    - `deploy-pages` (`needs: package-pages`) déploie l'artefact `github-pages` sur GitHub Pages et expose `outputs.page_url`.

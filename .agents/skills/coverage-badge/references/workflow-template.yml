@@ -46,28 +46,45 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    concurrency:
+      group: "coverage-badge"
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main
+          fetch-depth: 1
 
       - uses: actions/download-artifact@v8
         with:
           name: coverage-badge
-          path: .github/badges
+          path: ${{ runner.temp }}/coverage-badge
 
-      - name: Actualiser le badge si modifié
+      - name: Publier le badge sur la branche dédiée (badges)
         run: |
-          if git diff --quiet -- .github/badges/coverage.svg && [ -z "$(git status --porcelain -- .github/badges/coverage.svg)" ]; then
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin badges >/dev/null 2>&1; then
+            BADGES_EXISTS=true
+            git fetch --depth=1 origin badges
+            git checkout -B badges FETCH_HEAD
+          else
+            BADGES_EXISTS=false
+            git checkout --orphan badges
+            git rm -rf . >/dev/null 2>&1 || true
+            git clean -fd
+          fi
+
+          cp "${{ runner.temp }}/coverage-badge/coverage.svg" coverage.svg
+
+          if [ "$BADGES_EXISTS" = true ] && git diff --quiet -- coverage.svg && [ -z "$(git status --porcelain -- coverage.svg)" ]; then
             echo "Badge inchangé."
             exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add .github/badges/coverage.svg
-          git commit -m "chore(ci): actualiser le badge de couverture [skip ci]"
-          git pull --rebase origin main
-          git push
+
+          git add coverage.svg
+          git commit -m "chore(ci): actualiser le badge de couverture (${GITHUB_SHA::7})"
+          git push -u origin badges
 
   # Si le dépôt déploie aussi sur GitHub Pages, séparer empaquetage et déploiement
   # pour éviter la race condition sur l'artefact github-pages :
