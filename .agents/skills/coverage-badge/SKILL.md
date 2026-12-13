@@ -30,7 +30,7 @@ Skill réutilisable pour mesurer automatiquement la couverture des tests en CI, 
 - **Points de vigilance** :
   - Toujours créer le dossier `coverage/` avant `--test-reporter-destination=coverage/lcov.info`.
   - Toujours entourer `--test-coverage-include="..."` de guillemets doubles pour éviter l'expansion du glob par `sh`/`bash`.
-  - Vérifier que `.gitignore` ignore `coverage/` (pour ne pas versionner `lcov.info`), tout en laissant `.github/badges/` suivi par Git.
+  - Vérifier que `.gitignore` ignore `coverage/` et `.github/badges/` (pour ne pas versionner `lcov.info` ni le badge généré localement sur `main`).
 
 ### 2. Ajouter le générateur SVG local et ses tests (TDD)
 1. Copier [coverage-badge.mjs](./scripts/coverage-badge.mjs) vers `scripts/coverage-badge.mjs` dans le dépôt cible (ou l'adapter si le projet n'utilise pas Node.js).
